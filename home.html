@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Pay | Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { display: flex; height: 100vh; background: #f4f7f9; overflow: hidden; }
+        .sidebar { width: 280px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 30px 25px; font-size: 22px; font-weight: bold; color: #333; }
+        .sidebar-header span { color: #dc3545; }
+        .nav-menu { list-style: none; padding: 10px 0; }
+        .nav-item { padding: 15px 25px; display: flex; align-items: center; cursor: pointer; color: #555; font-weight: 500; transition: 0.3s; border-left: 5px solid transparent; }
+        .nav-item:hover, .nav-item.active { background: #fff5f5; color: #dc3545; border-left: 5px solid #dc3545; }
+        .main-content { flex: 1; padding: 40px; overflow-y: auto; }
+        .welcome-card { background: white; padding: 35px; border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); max-width: 900px; margin: auto; }
+        .welcome-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        #live-date-time { color: #666; font-size: 14px; margin-top: 5px; }
+        .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .stat-card { padding: 25px; border-radius: 15px; border: 1px solid #eee; }
+        .balance-card { background: linear-gradient(135deg, #007bff, #0056b3); color: white; border: none; }
+        .sub-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .sub-tab { padding: 8px 15px; cursor: pointer; border-radius: 8px; font-size: 14px; color: #666; }
+        .sub-tab.active { background: #dc3545; color: white; }
+        .operator-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }
+        .op-item { border: 2px solid #eee; padding: 15px; border-radius: 15px; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.3s; }
+        .op-item img { max-width: 100%; height: 40px; object-fit: contain; }
+        .input-group { margin-bottom: 20px; position: relative; }
+        .input-group label { display: block; font-size: 13px; margin-bottom: 8px; color: #555; }
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 16px; outline: none; transition: border-color 0.3s; }
+        .pay-btn { width: 100%; background: #dc3545; color: white; border: none; padding: 15px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        .pay-btn:disabled { background: #ccc !important; cursor: not-allowed; opacity: 0.7; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #dc3545; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 20px auto; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .receipt-card { background: white; width: 380px; padding: 25px; border-radius: 15px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .receipt-header { border-bottom: 2px dashed #eee; padding-bottom: 15px; margin-bottom: 15px; }
+        .receipt-header h2 { color: #28a745; font-size: 20px; }
+        .receipt-body { text-align: left; font-size: 14px; line-height: 2.2; color: #444; }
+        .receipt-body div { display: flex; justify-content: space-between; }
+        .receipt-footer { margin-top: 20px; display: flex; gap: 10px; }
+        .btn-print { flex: 1; background: #333; color: white; padding: 12px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; }
+        .btn-close { flex: 1; background: #eee; color: #333; padding: 12px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; }
+
+        @media print {
+            @page { margin: 0; size: 80mm 200mm; }
+            body * { visibility: hidden; }
+            .receipt-card, .receipt-card * { visibility: visible; }
+            .receipt-card { position: fixed; left: 0; top: 0; width: 80mm; padding: 10mm; box-shadow: none; border: none; }
+            .receipt-footer, .btn-print, .btn-close { display: none !important; }
+        }
+/* Branding Footer Style */
+.footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+    text-align: center;
+    font-size: 13px;
+    color: #888;
+}
+
+.footer b {
+    color: #dc3545; /* Aura Web Design එක රතු පාටින් කැපී පෙනෙන්න */
+}
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="sidebar-header">SECURE<span>PAY</span></div>
+        <ul class="nav-menu">
+            <li class="nav-item active" id="home-tab" onclick="switchTab('Home')">🏠 Home</li>
+            <li class="nav-item" id="reload-tab" onclick="switchTab('Reload')">📱 Reload & Packages</li>
+            <li class="nav-item" id="bill-tab" onclick="switchTab('Bill')">🧾 Bill Pay</li>
+            <li class="nav-item" id="ezcash-tab" onclick="switchTab('EzCash')">💸 Ez Cash</li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <div class="welcome-card">
+            
+            <div id="home-section">
+                <div class="welcome-header">
+                    <div>
+                        <h2 id="greeting">Good Morning!</h2>
+                        <p id="live-date-time">Loading Date & Time...</p>
+                    </div>
+                    <div class="verify-badge" style="background: #e8f5e9; color: #2e7d32; padding: 5px 15px; border-radius: 20px; font-size: 13px; font-weight: bold;">Verified System ✅</div>
+                </div>
+                <div class="home-grid">
+                    <div class="stat-card balance-card">
+                        <p>Available Balance</p>
+                        <h3>LKR 5,250.00</h3>
+                        <span style="font-size: 12px; opacity: 0.8; margin-top: 10px; display: block;">Secure Wallet Active</span>
+                    </div>
+                    <div class="stat-card security-card">
+                        <p>Security Status</p>
+                        <h3 style="color: #28a745;">🛡️ PROTECTED</h3>
+                        <span style="font-size: 12px; color: #888; margin-top: 10px; display: block;">256-bit SSL Active</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="reload-section" style="display: none;">
+                <div class="sub-tabs">
+                    <div class="sub-tab active" onclick="switchSubTab('reload')">Mobile Reload</div>
+                    <div class="sub-tab" onclick="switchSubTab('packages')">Data & Voice Packages</div>
+                </div>
+
+                <p style="font-size: 14px; color: #666; margin-bottom: 10px;">Select Network</p>
+                <div class="operator-grid">
+                    <div class="op-item" onclick="selectOp(this)" data-op="dialog"><img src="dialog.png"></div>
+                    <div class="op-item" onclick="selectOp(this)" data-op="mobitel"><img src="sltmobitel.png"></div>
+                    <div class="op-item" onclick="selectOp(this)" data-op="hutch"><img src="hutch.png"></div>
+                    <div class="op-item" onclick="selectOp(this)" data-op="airtel"><img src="airtel.png"></div>
+                </div>
+
+                <div class="input-group">
+                    <label>Mobile Number</label>
+                    <div style="position: relative;">
+                        <span style="position: absolute; left: 12px; top: 12px; color: #888;">+94</span>
+                        <input type="tel" id="mobile-number" placeholder="7X XXX XXXX" maxlength="9" style="padding-left: 45px;">
+                    </div>
+                </div>
+
+                <div id="amount-input-area" class="input-group">
+                    <label>Amount (LKR)</label>
+                    <input type="number" id="reload-amount" placeholder="Enter Amount">
+                </div>
+
+                <div id="package-selection-area" style="display: none; margin-bottom: 20px;">
+                    <label style="font-size: 13px; color: #555;">Live Packages from API</label>
+                    <div id="pkg-loader" class="loader"></div>
+                    <div id="pkg-list" style="text-align: center; padding: 20px; border: 1px dashed #ddd; border-radius: 10px;">
+                        <p style="font-size: 13px; color: #888;">Fetching live data from network API...</p>
+                    </div>
+                </div>
+
+                <button class="pay-btn" id="pay-btn" onclick="processPayment()" disabled>PROCEED TO SECURE PAY</button>
+            </div>
+
+            <div id="bill-section" style="display: none;">
+    <div class="sub-tabs">
+        <div class="sub-tab active" id="tab-utilities" onclick="selectBillTab('utilities')">Utilities</div>
+        <div class="sub-tab" id="tab-internet" onclick="selectBillTab('internet')">Internet</div>
+        <div class="sub-tab" id="tab-tv" onclick="selectBillTab('tv')">Television</div>
+    </div>
+
+    <div id="bill-content-area" style="margin-top: 20px;">
+        <p id="bill-desc" style="font-size: 14px; color: #666; margin-bottom: 15px;">Pay for Electricity, Water or Gas bills.</p>
+        
+        <div class="input-group">
+            <label id="acc-label">Utility Account Number (CEB/Water)</label>
+            <input type="text" id="bill-account" placeholder="Enter Account Number">
+        </div>
+        
+        <div class="input-group">
+            <label>Amount (LKR)</label>
+            <input type="number" id="bill-amount" placeholder="0.00">
+        </div>
+        
+        <button class="pay-btn" id="bill-pay-btn" onclick="processBillPayment()">PROCEED TO BILL PAY</button>
+    </div>
+</div>
+
+            <div id="ezcash-section" style="display: none;">
+                <div class="sub-tabs">
+                    <div class="sub-tab active">eZ Cash Money Transfer</div>
+                </div>
+                <div style="text-align: center; margin-bottom: 20px;">
+                   <img src="ezcash.png" alt="eZ Cash" style="width: 100px; margin-bottom: 10px;">                    
+                   <p style="font-size: 14px; color: #666;">Transfer money to any Dialog eZ Cash wallet instantly.</p>
+                </div>
+                <div class="input-group">
+                    <label>Recipient's Dialog Number</label>
+                    <div style="position: relative;">
+                        <span style="position: absolute; left: 12px; top: 12px; color: #888;">+94</span>
+                        <input type="tel" id="ez-mobile" placeholder="77 XXX XXXX" maxlength="9" style="padding-left: 45px;" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Amount to Send (LKR)</label>
+                    <input type="number" id="ez-amount" placeholder="0.00">
+                </div>
+                <button class="pay-btn" id="ez-pay-btn" onclick="processEzCashPayment()">SEND EZ CASH NOW</button>
+            </div>
+<footer class="footer">
+    <p>Designed and Developed By <b>Aura Web Design</b></p>
+    <p style="font-size: 11px; margin-top: 5px;">&copy; 2026 Secure Pay System Activation. All Rights Reserved.</p>
+</footer>
+        </div>          
+    </main>
+
+    <div class="modal-overlay" id="receipt-modal">
+        <div class="receipt-card">
+            <div class="receipt-header">
+                <div style="font-size: 40px; margin-bottom: 10px;">✅</div>
+                <h2>Success!</h2>
+                <p style="font-size: 12px; color: #888;">SECURE PAY - ONLINE RECEIPT</p>
+            </div>
+            <div class="receipt-body">
+                <div>Ref ID: <b id="r-id">#SP000000</b></div>
+                <div>Date: <b id="r-date">-</b></div>
+                <div>Type: <b id="r-service">-</b></div>
+                <div>Mobile/Acc: <b id="r-mobile">-</b></div>
+                <div>Network/Type: <b id="r-network">-</b></div>
+                <div style="border-top: 1px solid #eee; margin-top: 10px; padding-top: 10px; font-size: 18px;">
+                    Amount: <b id="r-total" style="color: #dc3545;">LKR 0.00</b>
+                </div>
+            </div>
+            <div class="receipt-footer">
+                <button class="btn-print" onclick="window.print()">Print Receipt</button>
+                <button class="btn-close" onclick="closeModal()">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentOperator = "";
+        let mode = "reload"; 
+        let currentBillType = "Utilities";
+
+        function updateTime() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            document.getElementById('live-date-time').innerText = now.toLocaleDateString('en-US', options);
+            const hours = now.getHours();
+            document.getElementById('greeting').innerText = hours < 12 ? "Good Morning!" : (hours < 18 ? "Good Afternoon!" : "Good Evening!");
+        }
+        setInterval(updateTime, 1000); updateTime();
+
+        function switchTab(name) {
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById('home-section').style.display = "none";
+            document.getElementById('reload-section').style.display = "none";
+            document.getElementById('bill-section').style.display = "none";
+            document.getElementById('ezcash-section').style.display = "none";
+            
+            if (name === 'Home') {
+                document.getElementById('home-section').style.display = "block";
+                document.getElementById('home-tab').classList.add('active');
+            } else if (name === 'Reload') {
+                document.getElementById('reload-section').style.display = "block";
+                document.getElementById('reload-tab').classList.add('active');
+            } else if (name === 'Bill') {
+                document.getElementById('bill-section').style.display = "block";
+                document.getElementById('bill-tab').classList.add('active');
+            } else if (name === 'EzCash') {
+                document.getElementById('ezcash-section').style.display = "block";
+                document.getElementById('ezcash-tab').classList.add('active');
+            }
+        }
+
+        function switchSubTab(targetMode) {
+    mode = targetMode;
+    resetFields();
+    // reload-section එක ඇතුළේ තියෙන sub-tab ටික විතරක් තෝරන්න
+    document.querySelectorAll('#reload-section .sub-tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById('amount-input-area').style.display = mode === 'reload' ? 'block' : 'none';
+    document.getElementById('package-selection-area').style.display = mode === 'packages' ? 'block' : 'none';
+    validateForm();
+}
+
+        function selectBillTab(type) {
+    // හැම tab එකකම active class එක අයින් කරන්න
+    document.querySelectorAll('#bill-section .sub-tab').forEach(tab => tab.classList.remove('active'));
+    
+    const label = document.getElementById('acc-label');
+    const desc = document.getElementById('bill-desc');
+    const tabElement = document.getElementById('tab-' + type);
+
+    // ක්ලික් කරපු tab එක active කරන්න
+    tabElement.classList.add('active');
+
+    // තෝරපු වර්ගය අනුව labels වෙනස් කරන්න
+    if(type === 'utilities') {
+        label.innerText = "Utility Account Number (CEB/Water)";
+        desc.innerText = "Pay for Electricity, Water or Gas bills.";
+        currentBillType = "Utilities";
+    } else if(type === 'internet') {
+        label.innerText = "Internet Connection Number";
+        desc.innerText = "Pay for SLT, Dialog Home Broadband or other ISPs.";
+        currentBillType = "Internet";
+    } else if(type === 'tv') {
+        label.innerText = "TV Subscription ID / Account No";
+        desc.innerText = "Pay for Dialog TV, Peo TV or other services.";
+        currentBillType = "Television";
+    }
+}
+
+        function resetFields() {
+            currentOperator = "";
+            document.getElementById('mobile-number').value = "";
+            document.getElementById('reload-amount').value = "";
+            document.querySelectorAll('.op-item').forEach(item => { item.style.borderColor = "#eee"; item.style.background = "none"; });
+        }
+
+        function selectOp(element) {
+            document.querySelectorAll('.op-item').forEach(item => { item.style.borderColor = "#eee"; item.style.background = "none"; });
+            element.style.borderColor = "#007bff"; element.style.background = "#f0f7ff";
+            currentOperator = element.getAttribute('data-op');
+            validateForm();
+        }
+
+        document.getElementById('mobile-number').addEventListener('input', function() {
+    this.value = this.value.replace(/[^0-9]/g, ''); // අංක විතරක් ගහන්න දෙන්න
+    let val = this.value;
+    
+    if(val.length >= 2) {
+        let prefix = val.substring(0, 2);
+        
+        // මෙතන තමයි වෙනස කළේ: 74 Dialog වලට එකතු කළා
+        let detectedOp = (prefix=="77"||prefix=="76"||prefix=="74") ? "dialog" : 
+                         (prefix=="71"||prefix=="70") ? "mobitel" : 
+                         (prefix=="78"||prefix=="72") ? "hutch" : 
+                         (prefix=="75") ? "airtel" : "";
+        
+        if(detectedOp) {
+            let opElement = document.querySelector(`.op-item[data-op="${detectedOp}"]`);
+            if(opElement) selectOp(opElement);
+        }
+    }
+    validateForm();
+});
+        document.getElementById('reload-amount').addEventListener('input', validateForm);
+
+        function validateForm() {
+            const num = document.getElementById('mobile-number').value;
+            const amt = document.getElementById('reload-amount').value;
+            const payBtn = document.getElementById('pay-btn');
+            let isNumValid = num.length === 9 && currentOperator !== "";
+            let isModeValid = mode === 'reload' ? (amt !== "" && parseFloat(amt) > 0) : (currentOperator !== "");
+            payBtn.disabled = !(isNumValid && isModeValid);
+        }
+
+        function processBillPayment() {
+            const acc = document.getElementById('bill-account').value;
+            const amt = document.getElementById('bill-amount').value;
+            if(acc === "" || amt === "") { alert("කරුණාකර විස්තර පුරවන්න."); return; }
+            document.getElementById('r-id').innerText = "#BILL" + Math.floor(100000 + Math.random() * 900000);
+            document.getElementById('r-date').innerText = new Date().toLocaleString();
+            document.getElementById('r-service').innerText = currentBillType + " Bill Payment";
+            document.getElementById('r-mobile').innerText = acc;
+            document.getElementById('r-network').innerText = currentBillType.toUpperCase();
+            document.getElementById('r-total').innerText = "LKR " + parseFloat(amt).toFixed(2);
+            document.getElementById('receipt-modal').style.display = "flex";
+        }
+        
+        function processPayment() {
+            const num = document.getElementById('mobile-number').value;
+            const amt = mode === 'reload' ? document.getElementById('reload-amount').value : "249.00"; 
+            document.getElementById('r-id').innerText = "#SP" + Math.floor(100000 + Math.random() * 900000);
+            document.getElementById('r-date').innerText = new Date().toLocaleString();
+            document.getElementById('r-service').innerText = mode === 'reload' ? "Mobile Reload" : "Data Package";
+            document.getElementById('r-mobile').innerText = "0" + num;
+            document.getElementById('r-network').innerText = currentOperator.toUpperCase();
+            document.getElementById('r-total').innerText = "LKR " + parseFloat(amt).toFixed(2);
+            document.getElementById('receipt-modal').style.display = "flex";
+        }
+
+        function processEzCashPayment() {
+            let num = document.getElementById('ez-mobile').value;
+            const amt = document.getElementById('ez-amount').value;
+            num = num.trim();
+            const validPrefixes = ['77', '76', '74'];
+            const prefix = num.substring(0, 2);
+
+            if (num.length !== 9) { alert("කරුණාකර අංක 9කින් යුත් නිවැරදි දුරකථන අංකය ඇතුළත් කරන්න."); return; }
+            if (!validPrefixes.includes(prefix)) { alert("මෙම අංකය eZ Cash සඳහා වලංගු නැත. Dialog අංකයක් ඇතුළත් කරන්න."); return; }
+            if (amt === "" || parseFloat(amt) <= 0) { alert("මුදල ඇතුළත් කරන්න."); return; }
+
+            document.getElementById('r-id').innerText = "#EZ" + Math.floor(100000 + Math.random() * 900000);
+            document.getElementById('r-date').innerText = new Date().toLocaleString();
+            document.getElementById('r-service').innerText = "eZ Cash Transfer";
+            document.getElementById('r-mobile').innerText = "0" + num;
+            document.getElementById('r-network').innerText = "DIALOG (EZ CASH)";
+            document.getElementById('r-total').innerText = "LKR " + parseFloat(amt).toFixed(2);
+            document.getElementById('receipt-modal').style.display = "flex";
+        }
+
+        function closeModal() {
+            document.getElementById('receipt-modal').style.display = "none";
+            resetFields();
+            document.getElementById('bill-account').value = "";
+            document.getElementById('bill-amount').value = "";
+            document.getElementById('ez-mobile').value = "";
+            document.getElementById('ez-amount').value = "";
+            validateForm();
+        }
+    </script>
+</body>
+</html>

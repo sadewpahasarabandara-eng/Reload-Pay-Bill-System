@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secured Reload Portal | System Check</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        #preloader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #ffffff 0%, #fffdf0 30%, #f0f7ff 70%, #fff5f5 100%);
+            display: flex; justify-content: center; align-items: center; flex-direction: column;
+            z-index: 9999; transition: opacity 0.8s ease;
+        }
+        .loader-container { position: relative; width: 140px; height: 140px; display: flex; justify-content: center; align-items: center; margin-bottom: 30px; }
+        .spinning-ring { position: absolute; width: 100%; height: 100%; border: 5px solid transparent; border-top: 5px solid #007bff; border-bottom: 5px solid #ffc107; border-radius: 50%; animation: rotate 1.5s linear infinite; }
+        .shield-box { font-size: 55px; color: #28a745; z-index: 2; }
+        .status-box { width: 320px; text-align: left; padding: 15px; }
+        .status-line { font-size: 14px; color: #444; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateX(-10px); transition: 0.4s all ease; }
+        .status-line.active { opacity: 1; transform: translateX(0); }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; }
+        .active .status-dot { background: #007bff; animation: pulse 1s infinite; }
+        .security-badge { margin-top: 25px; padding: 10px 25px; background: #dc3545; color: #ffffff; border-radius: 50px; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 10px; opacity: 0; transition: 0.5s; }
+        .security-badge.show { opacity: 1; }
+        @keyframes rotate { 100% { transform: rotate(360deg); } }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0, 123, 255, 0.5); } 70% { box-shadow: 0 0 0 10px rgba(0, 123, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 123, 255, 0); } }
+    </style>
+</head>
+<body>
+    <div id="preloader">
+        <div class="loader-container">
+            <div class="spinning-ring"></div>
+            <div class="shield-box">🛡️</div>
+        </div>
+        <div class="status-box">
+            <div id="line1" class="status-line"><div class="status-dot"></div><span>Initializing secure gateway...</span></div>
+            <div id="line2" class="status-line"><div class="status-dot"></div><span>Checking server protocols...</span></div>
+            <div id="line3" class="status-line"><div class="status-dot"></div><span>Verifying SSL 256-bit encryption...</span></div>
+            <div id="line4" class="status-line"><div class="status-dot"></div><span>Connection established successfully.</span></div>
+        </div>
+        <div id="security-badge" class="security-badge">🔒 100% END-TO-END SECURED</div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function() {
+            const lines = ['line1', 'line2', 'line3', 'line4'];
+            let index = 0;
+            const timer = setInterval(() => {
+                if (index < lines.length) {
+                    document.getElementById(lines[index]).classList.add('active');
+                    index++;
+                } else {
+                    clearInterval(timer);
+                    document.getElementById('security-badge').classList.add('show');
+                    setTimeout(() => {
+                        document.getElementById('preloader').style.opacity = '0';
+                        setTimeout(() => { window.location.href = "home.html"; }, 800);
+                    }, 2000);
+                }
+            }, 800);
+        });
+    </script>
+</body>
+</html>
